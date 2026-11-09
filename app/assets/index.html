@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>电视 APK 上传</title>
+<style>
+body{font-family:sans-serif;background:#101010;color:#eee;margin:0 auto;padding:16px;max-width:640px}
+h1{font-size:22px;text-align:center;margin:12px 0}
+.tip{text-align:center;color:#aaa;font-size:13px;margin-bottom:16px}
+.drop{border:2px dashed #4caf50;border-radius:12px;padding:28px 12px;text-align:center;background:#181818}
+.btn{display:inline-block;background:#4caf50;color:#fff;font-size:17px;border:none;border-radius:8px;padding:12px 30px}
+.barbox{background:#222;border-radius:8px;height:18px;margin:14px 0;overflow:hidden;display:none}
+.bar{height:100%;width:0;background:#4caf50}
+#msg{text-align:center;min-height:20px;color:#ffd54f;font-size:14px}
+h3{font-size:16px;border-bottom:1px solid #333;padding-bottom:6px}
+ul{list-style:none;padding:0}
+li{background:#181818;border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:14px;word-break:break-all}
+li .sz{color:#888;font-size:12px;display:block}
+li .dl{color:#4caf50;font-size:13px;text-decoration:none;margin-left:10px;border:1px solid #4caf50;border-radius:6px;padding:2px 10px;display:inline-block}
+li .nosys{color:#666;font-size:12px;margin-left:10px}
+li .systag{color:#ffb300;font-size:12px;margin-left:6px}
+#appshead{cursor:pointer;-webkit-user-select:none;user-select:none}
+#appshead .arrow{font-size:12px;color:#666}
+</style>
+</head>
+<body>
+<h1>📺 电视 APK 远程上传</h1>
+<div class="tip" id="tvurl"></div>
+<div class="drop">
+  <input type="file" id="file" accept=".apk,application/vnd.android.package-archive" style="display:none">
+  <button class="btn" id="btn">选择 APK 文件上传</button>
+  <div class="tip" style="margin-top:10px">选择后自动开始上传，上传完成请在电视上安装</div>
+</div>
+<div class="barbox" id="barbox"><div class="bar" id="bar"></div></div>
+<div id="msg"></div>
+<h3>电视上的 APK 文件</h3>
+<ul id="list"></ul>
+<h3 id="appshead" onclick="toggleApps()">电视已安装的应用 <span id="appcount" style="font-size:12px;color:#666"></span> <span class="arrow" id="appsarrow">点击展开</span></h3>
+<ul id="apps" style="display:none"></ul>
+<script>
+function $(id){return document.getElementById(id)}
+var btn=$('btn'),file=$('file'),bar=$('bar'),barbox=$('barbox'),msg=$('msg');
+$('tvurl').textContent='本页地址：'+location.href+'（助手版本 v%%APP_VERSION%%）';
+btn.onclick=function(){file.click()};
+file.onchange=function(){var f=file.files[0];if(!f)return;
+  if(!/\.apk$/i.test(f.name)){msg.textContent='请选择 .apk 文件';return}
+  var fd=new FormData();fd.append('apk',f,f.name);
+  var x=new XMLHttpRequest();x.open('POST','/upload');
+  barbox.style.display='block';msg.textContent='上传中...';
+  x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';msg.textContent='上传中 '+p+'%'}};
+  x.onerror=function(){msg.textContent='上传失败，请重试'};
+  x.onload=function(){var r={};try{r=JSON.parse(x.responseText)}catch(e){}
+    if(r.ok){msg.textContent='✅ 上传成功：'+r.name+'（请在电视上查看）';file.value=''}
+    else{msg.textContent='上传失败：'+(r.error||'未知错误')}
+    bar.style.width='0%';setTimeout(loadList,300)};
+  x.send(fd)};
+function meta(a){var s='';
+  if(a.label&&a.label.length){s=a.label+(a.version?(' v'+a.version):'')+' · '}
+  return s+a.size+' · '+a.time}
+function loadList(){var x=new XMLHttpRequest();x.open('GET','/list');
+  x.onload=function(){var a=[];try{a=JSON.parse(x.responseText)}catch(e){}
+    var ul=$('list');ul.innerHTML='';
+    if(!a.length){ul.innerHTML='<li style="color:#666">暂无文件</li>';return}
+    for(var i=0;i<a.length;i++){var li=document.createElement('li');
+      li.textContent=a[i].name;var s=document.createElement('span');s.className='sz';
+      s.textContent=meta(a[i]);li.appendChild(s);ul.appendChild(li)}};
+  x.send()}
+var appsLoaded=false,appsOpen=false;
+function toggleApps(){if(!appsLoaded){loadApps();appsLoaded=true}
+  appsOpen=!appsOpen;
+  $('apps').style.display=appsOpen?'block':'none';
+  $('appsarrow').textContent=appsOpen?'点击收起':'点击展开'}
+function loadApps(){var x=new XMLHttpRequest();x.open('GET','/installed');
+  x.onload=function(){var a=[];try{a=JSON.parse(x.responseText)}catch(e){}
+    var ul=$('apps');ul.innerHTML='';
+    $('appcount').textContent='共 '+a.length+' 个';
+    for(var i=0;i<a.length;i++){var app=a[i];
+      var li=document.createElement('li');
+      li.textContent=app.label+(app.version?(' v'+app.version):'');
+      var s=document.createElement('span');s.className='sz';
+      s.textContent=app.pkg+' · '+app.size+(app.system?' · 系统应用':'');
+      li.appendChild(s);
+      if(app.dl){var a2=document.createElement('a');a2.className='dl';
+        a2.href='/app?pkg='+encodeURIComponent(app.pkg);a2.textContent='下载 APK';
+        li.appendChild(a2)}
+      else{var sp=document.createElement('span');sp.className='nosys';
+        sp.textContent='系统应用不可下载';li.appendChild(sp)}
+      ul.appendChild(li)}};
+  x.send()}
+loadList();
+</script>
+</body>
+</html>

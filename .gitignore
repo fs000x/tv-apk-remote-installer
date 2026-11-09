@@ -1,0 +1,6 @@
+build/
+dist/
+*.idsig
+keystore/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">APK安装助手</string>
+    <string name="title">电视 APK 远程安装助手</string>
+    <string name="scan_hint">手机扫码，或浏览器输入右侧网址上传 APK</string>
+    <string name="lan_hint">手机需与电视连接同一局域网</string>
+    <string name="focus_hint">按遥控器 上下键 选择文件，按 确认键 安装</string>
+    <string name="uploaded_title">已上传的 APK</string>
+    <string name="empty">还没有文件，请用手机上传</string>
+    <string name="installed_btn">查看已安装应用（手机可下载）</string>
+    <string name="installed_title">电视已安装的应用</string>
+    <string name="system_no_dl">系统应用不可下载</string>
+    <string name="system_app">系统应用</string>
+    <string name="can_download">可下载</string>
+    <string name="apps_page_title">电视已安装应用（手机浏览器可下载 APK）</string>
+</resources>
