@@ -32,6 +32,15 @@ public class UploadServer extends NanoHTTPD {
 
     public interface Listener {
         void onApkUploaded(String fileName);
+
+        void onApkDeleted(String fileName);
+
+        /**
+         * 手机网页请求安装 APK。在 HTTP 工作线程调用，实现方需切回主线程拉起系统安装器。
+         *
+         * @return null 表示已拉起电视端安装界面；否则返回错误提示
+         */
+        String onInstallRequested(String fileName);
     }
 
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -79,8 +88,50 @@ public class UploadServer extends NanoHTTPD {
         if (Method.POST.equals(m) && "/upload".equals(uri)) {
             return upload(session);
         }
+        if (Method.POST.equals(m) && "/delete".equals(uri)) {
+            return delete(session);
+        }
+        if (Method.POST.equals(m) && "/install".equals(uri)) {
+            return install(session);
+        }
         return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain; charset=utf-8",
                 "Not Found");
+    }
+
+    /** POST /delete?name=xxx：删除电视上已上传的 APK 文件。 */
+    private Response delete(IHTTPSession session) {
+        String name = queryParam(session, "name");
+        File f = Storage.resolveApk(ctx, name);
+        if (f == null) {
+            return err("文件不存在或已被删除");
+        }
+        String saved = f.getName();
+        if (!f.delete() && f.exists()) {
+            return err("删除失败，请稍后重试");
+        }
+        if (listener != null) {
+            listener.onApkDeleted(saved);
+        }
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                "{\"ok\":true,\"name\":\"" + jsonEscape(saved) + "\"}");
+    }
+
+    /** POST /install?name=xxx：让电视直接弹出系统安装界面。 */
+    private Response install(IHTTPSession session) {
+        String name = queryParam(session, "name");
+        File f = Storage.resolveApk(ctx, name);
+        if (f == null) {
+            return err("文件不存在或已被删除");
+        }
+        if (listener == null) {
+            return err("服务未就绪，请重启电视端应用");
+        }
+        String error = listener.onInstallRequested(f.getName());
+        if (error != null) {
+            return err(error);
+        }
+        return newFixedLengthResponse(Response.Status.OK, "application/json; charset=utf-8",
+                "{\"ok\":true,\"name\":\"" + jsonEscape(f.getName()) + "\"}");
     }
 
     private Response html() {

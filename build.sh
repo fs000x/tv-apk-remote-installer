@@ -41,7 +41,7 @@ variant() { # $1=MIN_SDK $2=TGT_SDK $3=NAME
     -A "$PROJ/app/assets" \
     --java "$B/gen" \
     --min-sdk-version "$MIN" --target-sdk-version "$TGT" \
-    --version-code 5 --version-name 1.4 \
+    --version-code 6 --version-name 1.5 \
     "$B/res.zip"
   echo "== [$NAME] javac =="
   local SRCS
@@ -63,8 +63,8 @@ variant() { # $1=MIN_SDK $2=TGT_SDK $3=NAME
     --ks "$KS" --ks-pass "$KS_PASS" --key-pass "$KS_PASS" \
     --ks-key-alias apkinst --min-sdk-version "$MIN" \
     --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false \
-    --out "$PROJ/dist/TvApkInstaller_${NAME}_v1.4.apk" "$B/aligned.apk"
-  echo "== [$NAME] 完成: dist/TvApkInstaller_${NAME}_v1.4.apk"
+    --out "$PROJ/dist/TvApkInstaller_${NAME}_v1.5.apk" "$B/aligned.apk"
+  echo "== [$NAME] 完成: dist/TvApkInstaller_${NAME}_v1.5.apk"
 }
 
 variant 21 25 rk3399
@@ -72,5 +72,5 @@ variant 19 25 hisense
 
 echo
 echo "== 海信版校验 =="
-"$BT/aapt2.exe" dump badging "$PROJ/dist/TvApkInstaller_hisense_v1.0.apk" | grep -E "package:|sdkVersion|native-code|uses-permission" || true
-"$JAVA" -cp "$BT/lib/apksigner.jar" com.android.apksigner.ApkSignerTool verify --verbose "$PROJ/dist/TvApkInstaller_hisense_v1.0.apk" | head -8
+"$BT/aapt2.exe" dump badging "$PROJ/dist/TvApkInstaller_hisense_v1.5.apk" | grep -E "package:|sdkVersion|native-code|uses-permission" || true
+"$JAVA" -cp "$BT/lib/apksigner.jar" com.android.apksigner.ApkSignerTool verify --verbose "$PROJ/dist/TvApkInstaller_hisense_v1.5.apk" | head -8

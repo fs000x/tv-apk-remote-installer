@@ -12,11 +12,18 @@ h1{font-size:22px;text-align:center;margin:12px 0}
 .btn{display:inline-block;background:#4caf50;color:#fff;font-size:17px;border:none;border-radius:8px;padding:12px 30px}
 .barbox{background:#222;border-radius:8px;height:18px;margin:14px 0;overflow:hidden;display:none}
 .bar{height:100%;width:0;background:#4caf50}
-#msg{text-align:center;min-height:20px;color:#ffd54f;font-size:14px}
+#msg{text-align:center;min-height:20px;color:#ffd54f;font-size:14px;line-height:1.5}
 h3{font-size:16px;border-bottom:1px solid #333;padding-bottom:6px}
 ul{list-style:none;padding:0}
 li{background:#181818;border-radius:8px;padding:10px 12px;margin-bottom:8px;font-size:14px;word-break:break-all}
-li .sz{color:#888;font-size:12px;display:block}
+li .nm{color:#fff;font-size:15px}
+li .sz{color:#888;font-size:12px;display:block;margin-top:2px}
+li .acts{display:flex;margin-top:8px}
+li .abtn{flex:1;border:none;border-radius:6px;font-size:14px;padding:8px 0;cursor:pointer}
+li .abtn+ .abtn{margin-left:8px}
+li .ins{background:#4caf50;color:#fff}
+li .del{background:#2b2b2b;color:#ff6b6b;border:1px solid #5a2a2a}
+li .abtn:disabled{opacity:.5}
 li .dl{color:#4caf50;font-size:13px;text-decoration:none;margin-left:10px;border:1px solid #4caf50;border-radius:6px;padding:2px 10px;display:inline-block}
 li .nosys{color:#666;font-size:12px;margin-left:10px}
 li .systag{color:#ffb300;font-size:12px;margin-left:6px}
@@ -30,7 +37,7 @@ li .systag{color:#ffb300;font-size:12px;margin-left:6px}
 <div class="drop">
   <input type="file" id="file" accept=".apk,application/vnd.android.package-archive" style="display:none">
   <button class="btn" id="btn">选择 APK 文件上传</button>
-  <div class="tip" style="margin-top:10px">选择后自动开始上传，上传完成请在电视上安装</div>
+  <div class="tip" style="margin-top:10px">选择后自动开始上传，上传完成后在下方列表点「安装到电视」</div>
 </div>
 <div class="barbox" id="barbox"><div class="bar" id="bar"></div></div>
 <div id="msg"></div>
@@ -49,22 +56,59 @@ file.onchange=function(){var f=file.files[0];if(!f)return;
   var x=new XMLHttpRequest();x.open('POST','/upload');
   barbox.style.display='block';msg.textContent='上传中...';
   x.upload.onprogress=function(e){if(e.lengthComputable){var p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';msg.textContent='上传中 '+p+'%'}};
-  x.onerror=function(){msg.textContent='上传失败，请重试'};
+  x.onerror=function(){msg.textContent='上传失败，请重试';bar.style.width='0%'};
   x.onload=function(){var r={};try{r=JSON.parse(x.responseText)}catch(e){}
-    if(r.ok){msg.textContent='✅ 上传成功：'+r.name+'（请在电视上查看）';file.value=''}
+    if(r.ok){msg.textContent='✅ 上传成功：'+r.name+'，可点下方「安装到电视」';file.value=''}
     else{msg.textContent='上传失败：'+(r.error||'未知错误')}
-    bar.style.width='0%';setTimeout(loadList,300)};
+    bar.style.width='0%';barbox.style.display='none';setTimeout(loadList,300)};
   x.send(fd)};
+function post(url,onok,onerr){var x=new XMLHttpRequest();x.open('POST',url);
+  x.onload=function(){var r={};try{r=JSON.parse(x.responseText)}catch(e){}
+    if(r.ok){onok(r)}else{onerr(r.error||'未知错误')}};
+  x.onerror=function(){onerr('请求失败，请检查网络连接')};
+  x.send()}
+function installApk(name,b){
+  if(b){b.disabled=true;b.textContent='发送中...'}
+  msg.textContent='正在通知电视打开安装界面：'+name;
+  post('/install?name='+encodeURIComponent(name),function(r){
+    msg.textContent='✅ 电视已打开安装界面，请在电视上确认安装：'+r.name;
+    if(b){b.disabled=false;b.textContent='安装到电视'}
+  },function(err){
+    msg.textContent='❌ 安装失败：'+err;
+    if(b){b.disabled=false;b.textContent='安装到电视'}
+  });
+}
+function deleteApk(name){
+  if(!confirm('确定删除电视上的这个文件？\n'+name))return;
+  msg.textContent='正在删除：'+name;
+  post('/delete?name='+encodeURIComponent(name),function(r){
+    msg.textContent='🗑️ 已删除：'+r.name;
+    loadList();
+  },function(err){
+    msg.textContent='❌ 删除失败：'+err;
+    loadList();
+  });
+}
 function meta(a){var s='';
   if(a.label&&a.label.length){s=a.label+(a.version?(' v'+a.version):'')+' · '}
   return s+a.size+' · '+a.time}
+function addItem(ul,a){
+  var li=document.createElement('li');
+  var nm=document.createElement('div');nm.className='nm';nm.textContent=a.name;li.appendChild(nm);
+  var s=document.createElement('span');s.className='sz';s.textContent=meta(a);li.appendChild(s);
+  var acts=document.createElement('div');acts.className='acts';
+  var bi=document.createElement('button');bi.className='abtn ins';bi.textContent='安装到电视';
+  bi.onclick=function(){installApk(a.name,bi)};acts.appendChild(bi);
+  var bd=document.createElement('button');bd.className='abtn del';bd.textContent='删除';
+  bd.onclick=function(){deleteApk(a.name)};acts.appendChild(bd);
+  li.appendChild(acts);
+  ul.appendChild(li);
+}
 function loadList(){var x=new XMLHttpRequest();x.open('GET','/list');
   x.onload=function(){var a=[];try{a=JSON.parse(x.responseText)}catch(e){}
     var ul=$('list');ul.innerHTML='';
     if(!a.length){ul.innerHTML='<li style="color:#666">暂无文件</li>';return}
-    for(var i=0;i<a.length;i++){var li=document.createElement('li');
-      li.textContent=a[i].name;var s=document.createElement('span');s.className='sz';
-      s.textContent=meta(a[i]);li.appendChild(s);ul.appendChild(li)}};
+    for(var i=0;i<a.length;i++)addItem(ul,a[i])};
   x.send()}
 var appsLoaded=false,appsOpen=false;
 function toggleApps(){if(!appsLoaded){loadApps();appsLoaded=true}

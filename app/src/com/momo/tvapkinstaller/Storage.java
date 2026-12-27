@@ -105,6 +105,31 @@ public class Storage {
         return fs;
     }
 
+    /**
+     * 按上传时保存的文件名定位 APK；文件名必须与清洗后完全一致且位于 APK 目录内，
+     * 防止通过 ../ 等路径访问或删除其他文件。找不到返回 null。
+     */
+    public static File resolveApk(Context ctx, String name) {
+        if (name == null) {
+            return null;
+        }
+        String safe = sanitizeName(name);
+        if (safe == null || !safe.equals(name)) {
+            return null;
+        }
+        File dir = apkDir(ctx);
+        File f = new File(dir, safe);
+        try {
+            String cp = f.getCanonicalPath();
+            if (!cp.startsWith(dir.getCanonicalPath() + File.separator)) {
+                return null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+        return f.isFile() ? f : null;
+    }
+
     /** 去掉路径部分与非法字符，必须以 .apk 结尾；不合法返回 null。 */
     public static String sanitizeName(String name) {
         if (name == null) {

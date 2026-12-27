@@ -4,9 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -165,6 +163,25 @@ public class MainActivity extends Activity implements ServerService.UiListener {
         });
     }
 
+    @Override
+    public void onApkDeleted(final String name) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                Toast.makeText(MainActivity.this, "手机删除了: " + name, Toast.LENGTH_LONG).show();
+                refresh();
+            }
+        });
+    }
+
+    @Override
+    public void onInstallRequested(final String name) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                Toast.makeText(MainActivity.this, "手机请求安装: " + name, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
     private void refresh() {
         new Thread(new Runnable() {
             public void run() {
@@ -206,7 +223,10 @@ public class MainActivity extends Activity implements ServerService.UiListener {
                         } else if ("打开".equals(arr[which])) {
                             launch(it);
                         } else if ("删除文件".equals(arr[which])) {
-                            it.file.delete();
+                            if (!it.file.delete() && it.file.exists()) {
+                                Toast.makeText(MainActivity.this, "删除失败，请稍后重试",
+                                        Toast.LENGTH_SHORT).show();
+                            }
                             refresh();
                         }
                     }
@@ -223,22 +243,9 @@ public class MainActivity extends Activity implements ServerService.UiListener {
     }
 
     private void install(ApkItem it) {
-        try {
-            Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-            if (Build.VERSION.SDK_INT >= 24) {
-                Uri uri = Uri.parse("content://" + ApkProvider.AUTHORITY + "/"
-                        + Uri.encode(it.file.getName()));
-                i.setDataAndType(uri, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } else {
-                // Android 7 以下（海信 4.4.2）：AOSP 安装器只认 file:// scheme。
-                // APK 文件已设为全局可读（Storage.makeWorldReadable），安装器可直接读取
-                i.setDataAndType(Uri.fromFile(it.file), "application/vnd.android.package-archive");
-            }
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(i);
-        } catch (Exception e) {
-            Toast.makeText(this, "无法启动安装: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        String error = InstallHelper.install(this, it.file);
+        if (error != null) {
+            Toast.makeText(this, error, Toast.LENGTH_LONG).show();
         }
     }
 

@@ -10,11 +10,14 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.util.Enumeration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** 前台服务：持有上传 HTTP 服务器，界面退出后仍然可接收手机上传。 */
 public class ServerService extends Service {
@@ -23,6 +26,10 @@ public class ServerService extends Service {
         void onServerReady(String url);
 
         void onApkUploaded(String name);
+
+        void onApkDeleted(String name);
+
+        void onInstallRequested(String name);
     }
 
     private static volatile ServerService instance;
@@ -125,6 +132,21 @@ public class ServerService extends Service {
                                 }
                             });
                         }
+
+                        public void onApkDeleted(final String name) {
+                            main.post(new Runnable() {
+                                public void run() {
+                                    UiListener l = ui;
+                                    if (l != null) {
+                                        l.onApkDeleted(name);
+                                    }
+                                }
+                            });
+                        }
+
+                        public String onInstallRequested(String name) {
+                            return requestInstall(name);
+                        }
                     });
                 } catch (IOException e) {
                     return;
@@ -140,6 +162,49 @@ public class ServerService extends Service {
                 });
             }
         }).start();
+    }
+
+    /**
+     * 手机网页请求安装：切到主线程拉起系统安装界面，并同步等待启动结果，
+     * 让网页能立即知道是“已弹出安装界面”还是具体失败原因。
+     */
+    private String requestInstall(final String name) {
+        final File file = Storage.resolveApk(this, name);
+        if (file == null) {
+            return "文件不存在或已被删除";
+        }
+        final String[] result = new String[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        main.post(new Runnable() {
+            public void run() {
+                try {
+                    result[0] = InstallHelper.install(ServerService.this, file);
+                } catch (Throwable t) {
+                    result[0] = "启动安装失败: " + t.getClass().getSimpleName();
+                } finally {
+                    latch.countDown();
+                }
+            }
+        });
+        try {
+            if (!latch.await(5, TimeUnit.SECONDS)) {
+                return "电视响应超时，请重试";
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "请求已中断";
+        }
+        if (result[0] == null) {
+            main.post(new Runnable() {
+                public void run() {
+                    UiListener l = ui;
+                    if (l != null) {
+                        l.onInstallRequested(file.getName());
+                    }
+                }
+            });
+        }
+        return result[0];
     }
 
     /** 找一个可用的 IPv4 地址，优先有线网卡（电视多为网线）。 */
